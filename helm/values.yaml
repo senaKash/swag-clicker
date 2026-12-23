@@ -1,0 +1,15 @@
+image: seno4/swag-clicker:1.0
+replicas: 1
+postgresImage: postgres:17-alpine
+postgresDatabase: swag
+postgresUser: swag
+postgresPassword: ""  # Leave empty to generate a password at install.
+port: 80
+storageClass: local-path
+storageSize: 1Gi
+appResources:
+  requests: {cpu: 50m, memory: 32Mi}
+  limits: {cpu: 500m, memory: 256Mi}
+dbResources:
+  requests: {cpu: 50m, memory: 64Mi}
+  limits: {cpu: 500m, memory: 256Mi}

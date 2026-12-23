@@ -1,0 +1,40 @@
+﻿<!doctype html>
+<html lang="ru">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>SWAG.exe</title>
+<style>
+*{box-sizing:border-box}body{margin:0;background:#130026;color:#faff00;font-family:Impact,"Arial Black",sans-serif;min-height:100vh;background-image:repeating-linear-gradient(45deg,transparent 0 32px,#23003e 32px 64px)}
+main{max-width:680px;margin:auto;padding:28px 16px 48px;text-align:center}h1{font-size:clamp(54px,13vw,100px);line-height:.95;margin:14px 0 10px;letter-spacing:-4px;transform:rotate(-4deg);text-shadow:5px 5px #ff00a8,-4px -3px cyan}
+.sub{font-family:monospace;font-size:15px;color:#fff;margin:16px 0 22px}.machine{border:6px ridge #ff00a8;background:#080012;padding:14px 14px 22px;box-shadow:8px 8px #00e9ff;position:relative}
+.stage{height:170px;display:grid;place-items:center;overflow:hidden;background:repeating-conic-gradient(#4e007c 0 15deg,#180030 15deg 30deg);border:3px solid #fff}
+.face{font-size:110px;filter:drop-shadow(6px 6px #00ffff);animation:bad 1.1s steps(5,end) infinite;user-select:none;line-height:1}.face.hit{animation:hit .28s ease-out}
+@keyframes bad{0%,100%{transform:rotate(-17deg) scale(.8,1.1) translateX(-8px)}50%{transform:rotate(22deg) scale(1.3,.75) translateX(10px)}}@keyframes hit{50%{transform:rotate(30deg) scale(1.7);filter:hue-rotate(160deg)}}
+label{display:block;color:white;margin:20px 0 8px;font-size:19px}input{width:100%;max-width:360px;background:white;color:#280041;border:4px inset #00e9ff;padding:11px;font:bold 20px monospace;text-align:center}button{display:block;width:100%;max-width:360px;margin:12px auto 0;background:#eaff00;color:#170020;border:5px outset #ff9900;font:inherit;font-size:32px;padding:13px 10px;cursor:pointer;box-shadow:4px 5px #ff00a8;touch-action:manipulation}button:active{border-style:inset;transform:translate(3px,3px);box-shadow:none}button:disabled{opacity:.5;cursor:not-allowed}
+.score{font-size:28px;margin:18px 0 0;color:cyan;overflow-wrap:anywhere}.status{font:13px monospace;color:#fff;min-height:16px;margin:8px 0 0}.leader{margin-top:30px;background:#10001f;border:3px solid #ff00a8;padding:14px 18px 18px;box-shadow:6px 6px #00e9ff}h2{margin:0 0 12px;color:#ff65d8;font-size:28px;transform:rotate(-2deg)}table{width:100%;border-collapse:collapse;font:15px monospace;text-align:left;color:white;table-layout:fixed}th,td{padding:10px 6px;border-bottom:1px solid #5b2677;overflow-wrap:anywhere}th{color:cyan}td:first-child,th:first-child{width:48px}td:last-child,th:last-child{text-align:right;width:100px}tbody tr:first-child{color:#faff00;font-weight:bold}
+@media(prefers-reduced-motion:reduce){.face,.face.hit{animation:none}}
+</style>
+</head>
+<body><main>
+<h1>SWAG.exe</h1><p class="sub">хочешь получить свагу?</p>
+<section class="machine">
+<div class="stage"><div class="face" id="face" aria-hidden="true">😎</div></div>
+<label for="name">ВВЕДИ ИМЯ</label><input id="name" maxlength="24" placeholder="твой ник" autocomplete="nickname">
+<button id="click" type="button" disabled>+1 SWAG</button>
+<p class="score" id="score">0 SWAG</p><p class="status" id="status" role="status"></p>
+</section>
+<section class="leader"><h2>🏆 ТОП СВАГЕРОВ</h2><table><thead><tr><th>#</th><th>НИК</th><th>SWAG</th></tr></thead><tbody id="top"></tbody></table></section>
+</main><script>
+const nameEl=document.querySelector('#name'), btn=document.querySelector('#click'), score=document.querySelector('#score'), status=document.querySelector('#status'), face=document.querySelector('#face'), topEl=document.querySelector('#top');
+const pending=new Map(), scores=new Map();
+let busy=false, timer, nameTimer, flight=null;
+function show(){const n=nameEl.value.trim();btn.disabled=!n;score.textContent=((scores.get(n)||0)+(pending.get(n)||0)+(flight?.name===n?flight.amount:0))+' SWAG'}
+async function loadScore(){const n=nameEl.value.trim();if(!n||pending.has(n)||flight?.name===n)return;try{const r=await fetch('/api/score?name='+encodeURIComponent(n));if(!r.ok)throw Error();const v=await r.json();if(!pending.has(n)&&flight?.name!==n){scores.set(n,v.swag);show()}}catch{status.textContent='Сервер недоступен'}}
+async function refresh(){try{const r=await fetch('/api/top');if(!r.ok)throw Error();const rows=await r.json();topEl.replaceChildren();if(!rows.length){const tr=topEl.insertRow();const td=tr.insertCell();td.colSpan=3;td.textContent='Пока свагеров нет'}rows.forEach((v,i)=>{const tr=topEl.insertRow();[i+1,v.name,v.swag].forEach(t=>tr.insertCell().textContent=t)})}catch{status.textContent='Рейтинг недоступен'}}
+nameEl.value=localStorage.getItem('swag-name')||'';nameEl.addEventListener('input',()=>{localStorage.setItem('swag-name',nameEl.value);show();clearTimeout(nameTimer);nameTimer=setTimeout(loadScore,250)});
+btn.onclick=()=>{const n=nameEl.value.trim();if(!n)return;pending.set(n,(pending.get(n)||0)+1);show();face.classList.remove('hit');void face.offsetWidth;face.classList.add('hit');clearTimeout(timer);timer=setTimeout(send,170)};
+async function send(){if(busy||!pending.size)return;busy=true;const [name,total]=pending.entries().next().value;const amount=Math.min(total,100);if(total===amount)pending.delete(name);else pending.set(name,total-amount);flight={name,amount};try{const r=await fetch('/api/swag',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({name,amount})});if(!r.ok)throw Error();const v=await r.json();scores.set(name,v.swag);status.textContent=''}catch{status.textContent='Ошибка начисления. Попробуй ещё раз.'}finally{flight=null;busy=false;show();refresh();if(pending.size)setTimeout(send,170);else loadScore()}}
+show();loadScore();refresh();setInterval(()=>{refresh();loadScore()},10000);
+</script></body></html>
+

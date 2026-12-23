@@ -1,0 +1,40 @@
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: {{ .Release.Name }}-app
+spec:
+  replicas: {{ .Values.replicas }}
+  strategy:
+    type: Recreate
+  selector:
+    matchLabels:
+      app: {{ .Release.Name }}-app
+  template:
+    metadata:
+      labels:
+        app: {{ .Release.Name }}-app
+    spec:
+      initContainers:
+        - name: wait-db
+          image: {{ .Values.postgresImage | quote }}
+          command: ["sh", "-c", "until pg_isready -h {{ .Release.Name }}-db -p 5432; do sleep 2; done"]
+          resources:
+            {{- toYaml .Values.appResources | nindent 12 }}
+      containers:
+        - name: app
+          image: {{ .Values.image | quote }}
+          ports:
+            - containerPort: 8080
+          env:
+            - name: DATABASE_URL
+              valueFrom:
+                secretKeyRef:
+                  name: {{ .Release.Name }}-db
+                  key: DATABASE_URL
+          readinessProbe:
+            httpGet:
+              path: /health
+              port: 8080
+            periodSeconds: 5
+          resources:
+            {{- toYaml .Values.appResources | nindent 12 }}

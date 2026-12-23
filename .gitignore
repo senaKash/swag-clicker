@@ -1,0 +1,11 @@
+__pycache__/
+.venv/
+.env
+*kubeconfig*
+students*.yaml
+
+*.env
+*.pem
+*.key
+students*.y*ml
+*kubeconfig*

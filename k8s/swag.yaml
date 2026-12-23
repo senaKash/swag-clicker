@@ -1,0 +1,110 @@
+apiVersion: v1
+kind: Service
+metadata:
+  name: swag-db
+spec:
+  clusterIP: None
+  selector:
+    app: swag-db
+  ports:
+    - port: 5432
+---
+apiVersion: apps/v1
+kind: StatefulSet
+metadata:
+  name: swag-db
+spec:
+  serviceName: swag-db
+  replicas: 1
+  selector:
+    matchLabels:
+      app: swag-db
+  template:
+    metadata:
+      labels:
+        app: swag-db
+    spec:
+      containers:
+        - name: postgres
+          image: postgres:17-alpine
+          envFrom:
+            - secretRef:
+                name: swag-db
+          ports:
+            - containerPort: 5432
+          readinessProbe:
+            exec:
+              command: ["pg_isready", "-h", "127.0.0.1", "-U", "swag", "-d", "swag"]
+            periodSeconds: 3
+          resources:
+            requests:
+              cpu: 50m
+              memory: 64Mi
+            limits:
+              cpu: 500m
+              memory: 256Mi
+          volumeMounts:
+            - name: data
+              mountPath: /var/lib/postgresql/data
+  volumeClaimTemplates:
+    - metadata:
+        name: data
+      spec:
+        storageClassName: local-path
+        accessModes: ["ReadWriteOnce"]
+        resources:
+          requests:
+            storage: 1Gi
+---
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: swag-app
+spec:
+  replicas: 1
+  selector:
+    matchLabels:
+      app: swag-app
+  template:
+    metadata:
+      labels:
+        app: swag-app
+    spec:
+      containers:
+        - name: app
+          image: seno4/swag-clicker:1.0
+          ports:
+            - containerPort: 8080
+          env:
+            - name: DATABASE_URL
+              valueFrom:
+                secretKeyRef:
+                  name: swag-db
+                  key: DATABASE_URL
+          readinessProbe:
+            httpGet:
+              path: /health
+              port: 8080
+            periodSeconds: 5
+          resources:
+            requests:
+              cpu: 50m
+              memory: 32Mi
+            limits:
+              cpu: 500m
+              memory: 256Mi
+---
+apiVersion: v1
+kind: Service
+metadata:
+  name: swag-app
+spec:
+  selector:
+    app: swag-app
+  ports:
+    - port: 80
+      targetPort: 8080
+
+
+
+
